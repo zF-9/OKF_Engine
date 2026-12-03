@@ -1,0 +1,114 @@
+# OKF-Core example configuration.
+# Copy to config.yaml, point db.path at your SQLite file, adjust the rest.
+
+app:
+  name: "OKF Data Assistant"
+  tagline: "Ask anything about your data — tables, stats, trends, and graphs."
+  language: en
+  chips:
+    - "How many rows are in the main table?"
+    - "Show me the top 10 records"
+    - "What's the trend over the years?"
+  placeholder: "Ask a question about your data…"
+  reveal_default: true
+
+db:
+  path: examples/staff-db/demo_staff.db
+  label: "demo staff database"
+
+schema:
+  scope: >
+    This is a synthetic demonstration database with the same schema as a
+    civil-service staff system. All names, ICs and values are fake.
+  constant_columns: {}
+  patterns: ""
+
+mask:
+  sensitive_columns:
+    - ic_new
+    - ic_old
+    - mobile_phone
+    - home_phone
+    - office_phone
+    - home_address
+    - mailing_address
+    - kwsp_no
+    - tax_no
+    - span_file_no
+    - jkm_file_no
+    - personal_file_no
+    - basic_pay
+  value_patterns:
+    - name: ic
+      regex: '^\d{12}$'
+    - name: phone
+      regex: '^01\d{7,8}$'
+  token: "[REDACTED]"
+
+kg:
+  identity:
+    table: staff
+    id_column: ic_new
+    name_column: name
+    id_typo_repair: true
+    synonyms: ["ic", "no. ic", "ic baru"]
+  ops:
+    - name: career
+      kind: record
+      trigger: ["career path", "laluan kerjaya", "appointments", "history"]
+      sections:
+        - title: Appointments
+          sql: "SELECT post, grade_scale, tenure, date_start, date_end, basis FROM appointments WHERE ic = ? ORDER BY date_start"
+        - title: Trainings
+          sql: "SELECT course_name, course_type, venue, organizer, date_start, days FROM trainings WHERE ic = ? ORDER BY date_start DESC LIMIT 30"
+        - title: Examinations
+          sql: "SELECT exam_title, subject_series, result, date_end FROM examinations WHERE ic = ? ORDER BY date_end DESC LIMIT 20"
+        - title: Performance
+          sql: "SELECT year, score FROM performance WHERE ic = ? ORDER BY year"
+          columns: ["year", "score"]
+    - name: trend
+      kind: trend
+      trigger: ["trend", "over years", "per year", "gaji", "salary trend"]
+      metrics:
+        gaji:
+          table: salary
+          column: basic_pay
+          agg: AVG
+          unit: "RM (avg/month)"
+        skor:
+          table: performance
+          column: score
+          agg: AVG
+          unit: "Score (0-100)"
+        skt:
+          table: skt
+          column: panel_tot
+          agg: AVG
+          unit: "SKT (0-100)"
+    - name: orgchart
+      kind: orgchart
+      trigger: ["org chart", "structure", "hierarchy", "carta organisasi"]
+      hierarchy: ["ministry", "agency", "station_unit"]
+    - name: cohort
+      kind: cohort
+      trigger: ["same course", "cohort", "who else attended", "kursus sama"]
+      group_table: trainings
+      group_key: course_name
+      member_key: ic
+    - name: skt
+      kind: query
+      trigger: ["skt", "appraisal", "panel mark"]
+      sql: "SELECT year, panel_tot, station_desc, substr(report_pyd,1,200) AS report_pyd FROM skt WHERE ic = ? ORDER BY year DESC"
+      render: table
+  entities: []
+  edges: []
+
+map:
+  title: "Schema Knowledge Map"
+  domains: []
+
+ollama:
+  sql_model: "qwen3.5:9b"
+  answer_model: "pekeliling_talkbot:v1.3"
+  url: "http://localhost:11434"
+  keep_alive: "1h"

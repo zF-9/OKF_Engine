@@ -1,0 +1,149 @@
+# OKF-Core demo: synthetic staff database (same schema as OKF-SM2).
+# Run from OKF-Core root:
+#   python examples/staff-db/make_demo_db.py
+#   OKF_CONFIG=examples/staff-db/config.yaml uvicorn app:app --port 8000
+
+app:
+  name: "Staff Data Assistant"
+  tagline: "Ask about staffing, trainings, performance scores, salaries and SKT appraisals — answered by a local model."
+  language: bm
+  chips:
+    - "Berapa ramai staf gred N1?"
+    - "Senarai 10 staf Bhgn Khidmat Pengurusan"
+    - "Skor prestasi tertinggi pada 2024"
+    - "Trend gaji purata mengikut tahun"
+    - "Carta organisasi"
+    - "Siapa yang mengikuti kursus sama dengan staf pertama?"
+  placeholder: "Contoh: berapa staf gred W1 di Bhgn Kewangan?"
+  reveal_default: true
+
+db:
+  path: examples/staff-db/demo_staff.db
+  label: "synthetic staff database (JPAN schema)"
+
+schema:
+  scope: >
+    Synthetic demonstration database with the same schema as a
+    civil-service staff system (JPAN SM2 shape). All names, ICs and
+    values are FAKE. Scope: Jabatan Perkhidmatan Awam Negeri staff only
+    — every staff row has agency = 'Jabatan Perkhidmatan Awam Negeri'
+    and ministry = 'Jabatan Ketua Menteri Sabah'. There are no other
+    departments or ministries in the data.
+  constant_columns:
+    agency: "always 'Jabatan Perkhidmatan Awam Negeri' — not useful for GROUP BY"
+    ministry: "always 'Jabatan Ketua Menteri Sabah' — not useful for GROUP BY"
+  patterns: |
+    Top scores (yearly):
+    SELECT s.name, s.agency, p.year, p.score
+    FROM staff s JOIN performance p ON p.ic = s.ic_new
+    WHERE p.year = 2024 ORDER BY p.score DESC LIMIT 5;
+
+    Count by bahagian/unit (staff only):
+    SELECT station_unit, COUNT(*) AS n FROM staff
+    GROUP BY station_unit ORDER BY n DESC;
+
+    Grade breakdown (grade is a full string; W1 means grade LIKE 'W1 %'):
+    SELECT COUNT(*) AS total,
+           SUM(CASE WHEN grade LIKE 'N1 %' THEN 1 ELSE 0 END) AS n1
+    FROM staff;
+
+    SKT marks of one person:
+    SELECT s.name, k.year, k.panel_tot
+    FROM staff s JOIN skt k ON k.ic = s.ic_new
+    WHERE s.name LIKE '%xyz%' ORDER BY k.year;
+  rules: >
+    grade is ALWAYS a full string like 'W1 (SSPA)'. A user asking for
+    grade W1 means grade LIKE 'W1 %' (W1 followed by space) — this
+    avoids also matching W10, W11. Strings are exact Malay values.
+    Use substr(date_start,1,4) for year filters on appointments and
+    trainings (no year column). performance and salary have a year
+    column. Join patterns: child.ic = staff.ic_new.
+
+mask:
+  sensitive_columns:
+    - ic_new
+    - ic_old
+    - mobile_phone
+    - home_phone
+    - office_phone
+    - home_address
+    - mailing_address
+    - kwsp_no
+    - tax_no
+    - span_file_no
+    - jkm_file_no
+    - personal_file_no
+    - basic_pay
+  value_patterns:
+    - name: ic
+      regex: '^\d{12}$'
+    - name: phone
+      regex: '^01\d{7,8}$'
+  token: "[DISUNTMUL]"
+
+kg:
+  identity:
+    table: staff
+    id_column: ic_new
+    name_column: name
+    id_typo_repair: true
+    synonyms: ["ic", "no. ic", "ic baru"]
+  ops:
+    - name: career
+      kind: record
+      trigger: ["laluan kerjaya", "career path", "sejarah kerjaya", "appointments"]
+      sections:
+        - title: Perlantikan
+          sql: "SELECT post, grade_scale, tenure, date_start, date_end, basis FROM appointments WHERE ic = ? ORDER BY date_start"
+        - title: Latihan
+          sql: "SELECT course_name, course_type, venue, organizer, date_start, days FROM trainings WHERE ic = ? ORDER BY date_start DESC LIMIT 30"
+        - title: Peperiksaan
+          sql: "SELECT exam_title, subject_series, result, date_end FROM examinations WHERE ic = ? ORDER BY date_end DESC LIMIT 20"
+        - title: Skor Prestasi
+          sql: "SELECT year, score FROM performance WHERE ic = ? ORDER BY year"
+    - name: trend
+      kind: trend
+      trigger: ["trend", "mengikut tahun", "per year", "gaji", "salary trend"]
+      metrics:
+        gaji:
+          table: salary
+          column: basic_pay
+          agg: AVG
+          unit: "RM (purata bulan)"
+        skor:
+          table: performance
+          column: score
+          agg: AVG
+          unit: "Skor (0-100)"
+        skt:
+          table: skt
+          column: panel_tot
+          agg: AVG
+          unit: "SKT (0-100)"
+    - name: orgchart
+      kind: orgchart
+      trigger: ["carta organisasi", "org chart", "struktur organisasi", "hierarchy"]
+      hierarchy: ["ministry", "agency", "station_unit"]
+    - name: cohort
+      kind: cohort
+      trigger: ["kursus sama", "same course", "cohort", "siapa lagi", "who else"]
+      group_table: trainings
+      group_key: course_name
+      member_key: ic
+    - name: skt
+      kind: query
+      trigger: ["skt", "penilaian", "appraisal", "panel"]
+      sql: "SELECT year, panel_tot, station_desc, substr(report_pyd,1,200) AS report_pyd FROM skt WHERE ic = ? ORDER BY year DESC"
+      render: table
+  entities: []
+  edges: []
+
+map:
+  title: "Staff Schema Map"
+  domains: []
+
+ollama:
+  sql_model: "qwen3.5:9b"
+  answer_model: "pekeliling_talkbot:v1.3"
+  url: "http://localhost:11434"
+  keep_alive: "1h"

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OKF · Knowledge Map</title>
+<!--
+  Auto-generated schema knowledge map (nodes = tables, edges = FK/join).
+  Data: /map-data.json — regenerate: python3 knowledge_map.py
+-->
+<script src="vendor/vis-network.min.js"></script>
+<style>
+:root {
+  --brand-green: #00ed64;
+  --green-dark: #00684a;
+  --green-soft: #c3f0d2;
+  --teal-deep: #001e2b;
+  --accent-purple: #7b3ff2;
+  --accent-orange: #fa6e39;
+  --canvas: #ffffff;
+  --surface: #f9fbfa;
+  --hairline: #e1e5e8;
+  --hairline-strong: #c1ccd6;
+  --ink: #001e2b;
+  --steel: #5c6c7a;
+  --muted: #a8b3bc;
+  --on-dark: #ffffff;
+  --on-dark-muted: #a8b3bc;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-full: 9999px;
+  --font: "Euclid Circular A", -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--font); color: var(--ink); background: var(--surface);
+       height: 100vh; display: flex; flex-direction: column; }
+
+.topnav { height: 64px; background: var(--canvas);
+  border-bottom: 1px solid var(--hairline);
+  display: flex; align-items: center; padding: 0 32px; gap: 16px; flex-shrink: 0; }
+.logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.logo-mark { width: 34px; height: 34px; border-radius: var(--r-full);
+  background: var(--brand-green); display: grid; place-items: center;
+  color: var(--teal-deep); font-weight: 600; font-size: 14px; }
+.wordmark { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+.nav-links { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.stat-tag { font-size: 12px; font-weight: 500; color: var(--steel);
+  background: var(--surface); border: 1px solid var(--hairline);
+  border-radius: var(--r-full); padding: 4px 10px; }
+.badge-green-soft { background: var(--green-soft); color: var(--green-dark);
+  border-radius: var(--r-full); padding: 4px 12px; font-size: 13px; font-weight: 600;
+  display: flex; align-items: center; gap: 6px; text-decoration: none; }
+.badge-green-soft:hover { background: var(--brand-green); }
+
+.toolbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 32px; background: var(--canvas); border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0; }
+#search { font-family: var(--font); font-size: 14px; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--hairline);
+  border-radius: var(--r-full); padding: 7px 16px; width: 280px; outline: none; }
+#search:focus { border-color: var(--green-dark); }
+#legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  border: 1px solid var(--hairline); border-radius: var(--r-full);
+  padding: 3px 10px; background: var(--surface); user-select: none; }
+.chip .sw { width: 9px; height: 9px; border-radius: 50%; }
+.chip.off { opacity: .35; }
+.chip:hover { border-color: var(--hairline-strong); }
+
+main { flex: 1; display: flex; overflow: hidden; position: relative; }
+#net { flex: 1; }
+.hintbar { position: absolute; left: 32px; bottom: 14px; font-size: 12px;
+  color: var(--muted); pointer-events: none; }
+.hintbar b { color: var(--steel); font-weight: 600; }
+
+#info { width: 340px; background: var(--canvas); border-left: 1px solid var(--hairline);
+  padding: 24px; overflow-y: auto; flex-shrink: 0; display: none; }
+#info.open { display: block; }
+#closeInfo { position: absolute; top: 12px; right: 16px; border: 0; background: none;
+  font-size: 20px; color: var(--muted); cursor: pointer; line-height: 1; }
+#closeInfo:hover { color: var(--ink); }
+#infoTitle { font-size: 20px; font-weight: 600; letter-spacing: -0.3px;
+  padding-right: 24px; word-break: break-word; }
+#infoMeta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.tag { font-size: 11px; font-weight: 600; border-radius: var(--r-full);
+  padding: 3px 9px; background: var(--surface); border: 1px solid var(--hairline);
+  color: var(--steel); }
+#infoNote { margin-top: 12px; font-size: 13px; line-height: 1.55; color: var(--steel); }
+#infoNote:empty { display: none; }
+#infoEdges { margin-top: 16px; }
+#infoEdges h3 { font-size: 11px; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--green-dark); margin-bottom: 8px; }
+.rel { font-size: 12px; line-height: 1.5; padding: 7px 10px;
+  border: 1px solid var(--hairline); border-radius: var(--r-md);
+  margin-bottom: 6px; background: var(--surface); word-break: break-word; }
+.rel .dir { font-weight: 600; }
+.rel.trap .dir { color: #c62828; }
+.rel.derived .dir { color: var(--accent-orange); }
+.rel.primary .dir { color: var(--green-dark); }
+@media (max-width: 720px) { .topnav { padding: 0 16px; } .toolbar { padding: 10px 16px; }
+  #info { position: absolute; right: 0; top: 0; bottom: 0; z-index: 5; width: min(340px, 85vw); } }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="/">
+    <div class="logo-mark">OKF</div>
+    <div class="wordmark">Knowledge Map</div>
+  </a>
+  <div class="nav-links">
+    <span class="stat-tag" id="stats">…</span>
+    <a class="badge-green-soft" href="/">Chat</a>
+  </div>
+</nav>
+
+<div class="toolbar">
+  <input id="search" placeholder="Search tables…" autocomplete="off">
+  <div id="legend"></div>
+</div>
+
+<main>
+  <div id="net"></div>
+  <div class="hintbar"><b>Click</b> a node for details · <b>Search</b> + Enter to focus · <b>Click a chip</b> to toggle domain · <b>Scroll</b> to zoom</div>
+  <aside id="info">
+    <button id="closeInfo" title="Close">×</button>
+    <h2 id="infoTitle"></h2>
+    <div id="infoMeta"></div>
+    <p id="infoNote"></p>
+    <div id="infoEdges"></div>
+  </aside>
+</main>
+
+<script>
+const DOMAIN_COLORS = {
+  'Staff':        '#00684a',
+  'Organisation': '#0f7ea0',
+  'Location':     '#47556b',
+  'Demographics': '#7a8f2a',
+  'Career':       '#fa6e39',
+  'Leave':        '#7b3ff2',
+  'Training':     '#8a3ffc',
+  'Performance':  '#c9a227',
+  'Family':       '#26a69a',
+  'Finance':      '#00796b',
+  'Discipline':   '#c62828',
+  'Awards':       '#d81b60',
+  'Misc':         '#90a4ae',
+};
+const EDGE_STYLE = {
+  trap:    { color: '#c62828', dashes: [2, 5], width: 1.5 },
+  derived: { color: '#fa6e39', dashes: [2, 5], width: 1.5 },
+  self:    { color: '#7b3ff2', dashes: [5, 5], width: 1.5 },
+  primary: { color: '#9fb3bd', dashes: false,  width: 2   },
+  lookup:  { color: '#c4ced6', dashes: [4, 4], width: 1   },
+};
+const TYPE_SHAPE = {
+  core_hub:   { shape: 'diamond', size: 30 },
+  link_table: { shape: 'diamond', size: 14 },
+  entity:     { shape: 'box',     size: 16 },
+  event:      { shape: 'box',     size: 14 },
+  workflow:   { shape: 'box',     size: 14 },
+  data:       { shape: 'ellipse', size: 14 },
+  snapshot:   { shape: 'ellipse', size: 14 },
+  lookup:     { shape: 'dot',     size: 9  },
+};
+
+let ALL = null;
+let network = null;
+const hiddenDomains = new Set();
+
+function darken(hex, f = 0.72) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * f);
+  const g = Math.round(((n >> 8) & 255) * f);
+  const b = Math.round((n & 255) * f);
+  return `rgb(${r},${g},${b})`;
+}
+
+function nodeStyle(n) {
+  const c = DOMAIN_COLORS[n.domain] || '#90a4ae';
+  const t = TYPE_SHAPE[n.type] || TYPE_SHAPE.entity;
+  return {
+    shape: t.shape,
+    size: n.type === 'core_hub' ? t.size : t.size,
+    color: { background: c, border: darken(c) },
+    font: { size: n.type === 'core_hub' ? 16 : 11,
+            color: '#001e2b', face: 'inherit',
+            bold: n.type === 'core_hub' },
+    borderWidth: n.type === 'core_hub' ? 3 : 1,
+  };
+}
+
+function visNode(n) {
+  const hidden = hiddenDomains.has(n.domain);
+  return Object.assign({ id: n.id, label: n.label, group: n.domain,
+    hidden, title: n.note ? `${n.label}\n${n.note}` : n.label },
+    nodeStyle(n));
+}
+
+function visEdge(e) {
+  const s = EDGE_STYLE[e.kind] || EDGE_STYLE.lookup;
+  return { from: e.from, to: e.to, title: e.label, arrows: { to: { enabled: true, scaleFactor: 0.45 } },
+    color: Object.assign({ highlight: '#00684a', hover: '#00684a' }, s),
+    font: { size: 10, color: '#5c6c7a', strokeWidth: 0 } };
+}
+
+function buildLegend() {
+  const counts = {};
+  ALL.nodes.forEach(n => counts[n.domain] = (counts[n.domain] || 0) + 1);
+  const legend = document.getElementById('legend');
+  Object.keys(counts).sort((a, b) => counts[b] - counts[a]).forEach(d => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = `<span class="sw" style="background:${DOMAIN_COLORS[d]}"></span>${d} <span style="color:var(--muted)">${counts[d]}</span>`;
+    chip.onclick = () => {
+      if (hiddenDomains.has(d)) hiddenDomains.delete(d);
+      else hiddenDomains.add(d);
+      chip.classList.toggle('off', hiddenDomains.has(d));
+      const ds = ALL.nodes.filter(n => n.domain === d)
+        .map(n => ({ id: n.id, hidden: hiddenDomains.has(d) }));
+      network.body.data.nodes.update(ds);
+    };
+    legend.appendChild(chip);
+  });
+}
+
+function edgesOf(id) {
+  return ALL.edges.filter(e => e.from === id || e.to === id);
+}
+
+function showInfo(node) {
+  const panel = document.getElementById('info');
+  panel.classList.add('open');
+  document.getElementById('infoTitle').textContent = node.label;
+  const meta = document.getElementById('infoMeta');
+  meta.innerHTML = `<span class="tag" style="color:${DOMAIN_COLORS[node.domain] || '#90a4ae'};border-color:${DOMAIN_COLORS[node.domain] || '#90a4ae'}">${node.domain}</span>` +
+    `<span class="tag">${node.type}</span>` +
+    `<span class="tag">${edgesOf(node.id).length} relations</span>`;
+  document.getElementById('infoNote').textContent = node.note || '';
+  const box = document.getElementById('infoEdges');
+  const rels = edgesOf(node.id).map(e => {
+    const other = e.from === node.id ? e.to : e.from;
+    const otherNode = ALL.nodes.find(n => n.id === other);
+    const arrow = e.from === node.id ? '→' : '←';
+    const dir = e.from === node.id ? `${node.label} ${arrow} ${otherNode.label}` : `${otherNode.label} ${arrow} ${node.label}`;
+    return `<div class="rel ${e.kind}"><span class="dir">${dir}</span><br>${e.label}</div>`;
+  }).join('');
+  box.innerHTML = `<h3>Relations (${edgesOf(node.id).length})</h3>` + (rels || '<div class="rel">No documented relations</div>');
+}
+
+function focusSearch() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  if (!q) return;
+  const hits = ALL.nodes.filter(n => n.label.toLowerCase().includes(q));
+  if (!hits.length) return;
+  network.selectNodes(hits.map(n => n.id));
+  network.focus(hits[0].id, { scale: 1.1, animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
+  showInfo(hits[0]);
+}
+
+async function init() {
+  ALL = await (await fetch('/map-data.json')).json();
+  document.getElementById('stats').textContent = `${ALL.nodes.length} nodes · ${ALL.edges.length} edges`;
+
+  const nodes = new vis.DataSet(ALL.nodes.map(visNode));
+  const edges = new vis.DataSet(ALL.edges.map(visEdge));
+  network = new vis.Network(document.getElementById('net'),
+    { nodes, edges }, {
+      autoResize: true,
+      interaction: { hover: true, tooltipDelay: 120, navigationButtons: true, keyboard: true },
+      nodes: { font: { size: 11, color: '#001e2b' }, borderWidth: 1,
+               shadow: { enabled: true, size: 6, x: 0, y: 2, color: 'rgba(0,30,43,.10)' } },
+      edges: { selectionWidth: 1.6 },
+      physics: {
+        barnesHut: { gravitationalConstant: -4500, springLength: 150,
+                     springConstant: 0.03, damping: 0.35, avoidOverlap: 0.2 },
+        stabilization: { iterations: 320, fit: true },
+      },
+    });
+  buildLegend();
+  network.on('click', p => {
+    if (p.nodes.length) {
+      const n = ALL.nodes.find(x => x.id === p.nodes[0]);
+      if (n) showInfo(n);
+    } else {
+      document.getElementById('info').classList.remove('open');
+    }
+  });
+  document.getElementById('search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') focusSearch();
+  });
+  document.getElementById('closeInfo').onclick = () =>
+    document.getElementById('info').classList.remove('open');
+}
+
+init().catch(err => {
+  document.getElementById('net').innerHTML =
+    `<div style="padding:40px;color:var(--steel)">Map failed to load: ${err}</div>`;
+});
+</script>
+</body>
+</html>

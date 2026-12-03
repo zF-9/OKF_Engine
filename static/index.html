@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OKF · Chat</title>
+<!--
+  Design tokens from DESIGN-mongodb.md (alpha):
+  brand-teal-deep #001e2b, brand-green #00ed64, brand-green-dark #00684a,
+  surface #f9fbfa, canvas #ffffff, hairline #e1e5e8, ink #001e2b,
+  steel #5c6c7a, muted #a8b3bc, accent-purple #7b3ff2, accent-orange #fa6e39
+  rounded.full pill buttons, rounded.lg 12px cards, Euclid Circular A stack.
+-->
+<style>
+:root {
+  --brand-green: #00ed64;
+  --green-dark: #00684a;
+  --green-soft: #c3f0d2;
+  --teal-deep: #001e2b;
+  --teal-mid: #00684a;
+  --accent-purple: #7b3ff2;
+  --accent-orange: #fa6e39;
+  --canvas: #ffffff;
+  --surface: #f9fbfa;
+  --hairline: #e1e5e8;
+  --hairline-strong: #c1ccd6;
+  --ink: #001e2b;
+  --slate: #3d4f5b;
+  --steel: #5c6c7a;
+  --muted: #a8b3bc;
+  --on-dark: #ffffff;
+  --on-dark-muted: #a8b3bc;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-full: 9999px;
+  --font: "Euclid Circular A", -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, sans-serif;
+  --code: "Source Code Pro", "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--font); color: var(--ink); background: var(--surface); height: 100vh; display: flex; flex-direction: column; }
+
+/* top nav: sticky white bar, 64px, hairline bottom border */
+.topnav {
+  height: 64px; background: var(--canvas);
+  border-bottom: 1px solid var(--hairline);
+  display: flex; align-items: center; padding: 0 32px; gap: 16px;
+  flex-shrink: 0;
+}
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-mark {
+  width: 34px; height: 34px; border-radius: var(--r-full);
+  background: var(--brand-green);
+  display: grid; place-items: center;
+  color: var(--teal-deep); font-weight: 600; font-size: 14px;
+}
+.wordmark { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+.nav-links { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.badge-green-soft {
+  background: var(--green-soft); color: var(--green-dark);
+  border-radius: var(--r-full); padding: 4px 10px;
+  font-size: 13px; font-weight: 600; /* caption-bold */
+  display: flex; align-items: center; gap: 6px;
+  text-decoration: none;
+}
+a.badge-green-soft:hover { background: var(--brand-green); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-dark); opacity: .0;
+       box-shadow: 0 0 0 2px var(--green-soft); }
+.dot.on { opacity: 1; }
+.dot.warn { opacity: 1; background: var(--accent-orange); }
+.model-tag {
+  font-size: 12px; font-weight: 500; color: var(--steel); /* micro */
+  background: var(--surface); border: 1px solid var(--hairline);
+  border-radius: var(--r-full); padding: 4px 10px;
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* dark hero band: first-load welcome panel */
+.hero {
+  background: var(--teal-deep); color: var(--on-dark);
+  padding: 48px 32px; text-align: center; flex-shrink: 0;
+}
+.hero h1 { font-size: 44px; font-weight: 500; line-height: 1.15; letter-spacing: -1px; }
+.hero h1 .green { color: var(--brand-green); }
+.hero p { font-size: 18px; line-height: 1.5; color: var(--on-dark-muted); margin: 16px auto 0; max-width: 640px; font-weight: 400; }
+
+main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+#log { flex: 1; overflow-y: auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+#log.centered { justify-content: flex-start; padding-top: 40px; }
+
+/* message cards: 12px rounding, canvas white on soft surface */
+.msg { max-width: 860px; width: 100%; margin: 0 auto; }
+.bubble {
+  border-radius: var(--r-lg); padding: 20px 24px;
+  font-size: 16px; line-height: 1.55;
+}
+.msg.user .bubble {
+  background: var(--teal-deep); color: var(--on-dark);
+  margin-left: auto; max-width: 70%;
+  border-radius: var(--r-lg);
+}
+.msg.user { align-self: flex-end; width: auto; display: flex; }
+.msg.bot .bubble {
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--brand-green);
+}
+.msg.bot .who {
+  font-size: 11px; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--green-dark); margin-bottom: 8px;
+}
+.bubble em.dim { color: var(--muted); font-style: normal; }
+.cursor { display: inline-block; width: 9px; height: 17px; background: var(--brand-green);
+          vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* SQL disclosure: terminal-aesthetic code block on canvas-dark */
+details.sql { margin-top: 14px; }
+details.sql summary {
+  list-style: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--green-dark);
+  border: 1px solid var(--hairline); border-radius: var(--r-full);
+  padding: 4px 10px; /* badge-green-soft pill */
+}
+details.sql summary::-webkit-details-marker { display: none; }
+pre.sql {
+  background: var(--teal-deep); color: var(--on-dark);
+  font-family: var(--code); font-size: 14px; line-height: 1.55;
+  border-radius: var(--r-md); padding: 16px; margin-top: 10px;
+  overflow-x: auto; white-space: pre;
+}
+
+/* data tables inside answers: canvas white, green header band */
+.tbl-wrap { overflow-x: auto; margin: 12px 0 4px; }
+table.data {
+  border-collapse: collapse; width: 100%; font-size: 14px;
+  background: var(--canvas);
+}
+table.data th, table.data td {
+  border: 1px solid var(--hairline); padding: 8px 12px; text-align: left;
+}
+table.data thead th {
+  background: var(--green-soft); color: var(--green-dark);
+  font-weight: 600; border-bottom: 2px solid var(--green-dark);
+}
+table.data tbody tr:nth-child(even) { background: var(--surface); }
+table.data tbody tr:hover { background: var(--green-soft); transition: background .15s; }
+
+/* charts inside answers */
+.chart-slot { margin-top: 16px; border-top: 1px solid var(--hairline); padding-top: 4px; }
+.chart-wrap {
+  height: 300px; padding: 12px 8px 8px; margin-bottom: 8px;
+}
+.chart-title {
+  font-size: 12px; font-weight: 600; color: var(--steel);
+  text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chart-wrap canvas { width: 100% !important; }
+
+/* knowledge-graph (kg) blocks: canvas wallets + statuses */
+.kg-wrap { margin-top: 10px; }
+.kg-canvas { height: 380px; border: 1px solid var(--hairline);
+             border-radius: var(--r-md); background: var(--surface); }
+.kg-error { color: var(--steel); font-size: 13px; padding: 10px 14px;
+            border: 1px dashed var(--hairline); border-radius: var(--r-md); }
+.kg-wait { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+.kg-sub { font-size: 12px; font-weight: 600; color: var(--steel);
+          text-transform: uppercase; letter-spacing: .5px;
+          margin: 12px 0 8px; }
+
+/* error banner: warning semantics */
+.error {
+  background: #fff8e0; color: #946f3f; border: 1px solid #f2e2b3;
+  border-radius: var(--r-md); padding: 12px 16px; font-size: 14px;
+}
+.typing-row { align-self: center; margin: 0 auto; width: 100%; max-width: 860px; }
+.typing { display: flex; gap: 6px; padding: 4px 8px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+            animation: bounce 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; background: var(--brand-green); }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%,60%,100% { transform: none; } 30% { transform: translateY(-5px); } }
+
+/* composer: search-pill-large, 56px, 8px radius */
+.composer-wrap { padding: 0 32px 24px; flex-shrink: 0; }
+.composer {
+  max-width: 860px; margin: 0 auto;
+  display: flex; background: var(--canvas);
+  border: 1px solid var(--hairline-strong); border-radius: var(--r-md);
+  height: 56px; align-items: center; gap: 12px; padding: 0 8px 0 16px;
+}
+.composer:focus-within { border: 2px solid var(--green-dark); padding-left: 15px; }
+.composer input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 16px; color: var(--ink);
+                  background: transparent; height: 100%; }
+.composer input::placeholder { color: var(--muted); }
+.send-btn {
+  background: var(--brand-green); color: var(--teal-deep); border: 0;
+  border-radius: var(--r-full); padding: 10px 22px;
+  font-family: var(--font); font-size: 14px; font-weight: 600; line-height: 1.3;
+  cursor: pointer; height: 40px;
+}
+.send-btn:disabled { background: var(--hairline); color: var(--muted); cursor: default; }
+.hint { max-width: 860px; margin: 10px auto 0; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.chip {
+  border: 1px solid var(--hairline); background: transparent; color: var(--steel);
+  font: inherit; font-size: 14px; font-weight: 500;
+  border-radius: var(--r-full); padding: 6px 14px; cursor: pointer;
+}
+.hint-label { width: 100%; text-align: center; font-size: 11px; font-weight: 600;
+              letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--steel); }
+.stat { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-full); padding: 4px 10px; }
+.stat b { color: var(--ink); font-weight: 600; }
+.csv-btn {
+  border: 1px solid var(--hairline-strong); background: var(--canvas);
+  color: var(--green-dark); font: inherit; font-size: 12px; font-weight: 600;
+  border-radius: var(--r-full); padding: 3px 10px; cursor: pointer;
+}
+.csv-btn:active { border-color: var(--green-dark); }
+.csv-btn:disabled { color: var(--muted); cursor: default; }
+
+@media (max-width: 720px) {
+  .topnav { padding: 0 16px; } #log, .composer-wrap { padding-left: 12px; padding-right: 12px; }
+  .hero h1 { font-size: 32px; } .msg.user { max-width: 95%; }
+}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="logo">
+    <div class="logo-mark">OKF</div>
+    <div class="wordmark" id="wordmark">…</div>
+  </div>
+  <div class="nav-links">
+    <a class="badge-green-soft" href="/map" id="mapLink">Map</a>
+    <span class="model-tag" id="modelTag">…</span>
+    <span class="badge-green-soft"><span class="dot" id="statusDot"></span><span id="statusText">…</span></span>
+  </div>
+</nav>
+
+<main>
+  <section class="hero" id="hero">
+    <h1 id="heroTitle">OKF<span class="green"> Data Assistant</span></h1>
+    <p id="heroText">Ask anything about your data.</p>
+  </section>
+
+  <div id="log"></div>
+
+  <div class="composer-wrap">
+    <div class="composer">
+      <input id="input" placeholder="Ask a question…" autocomplete="off">
+      <button class="send-btn" id="send">Ask</button>
+    </div>
+    <div class="hint" id="hint">
+      <div class="hint-label">Try one of these</div>
+    </div>
+  </div>
+</main>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/vis-network.min.js"></script>
+<script>
+const log = document.getElementById('log');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const hero = document.getElementById('hero');
+let busy = false;
+// filled from /api/config
+let reveal = true;
+let CFG = null;
+let CHIPS = [];
+let MASK_TOKEN = '[REDACTED]';
+let KG_OPS = [];
+
+function el(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  return d.firstElementChild;
+}
+const esc = s => s.replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => typeof n === 'number' ? n.toLocaleString() : n;
+
+function addUser(text) {
+  hero.remove();
+  log.classList.add('centered');
+  log.appendChild(el(`<div class="msg user"><div class="bubble">${esc(text)}</div></div>`));
+  scroll();
+}
+function typing() {
+  const t = el(`<div class="typing-row"><div class="typing"><i></i><i></i><i></i></div></div>`);
+  log.appendChild(t); scroll(); return t;
+}
+function scroll() { log.scrollTop = log.scrollHeight; }
+
+function botShell() {
+  return el(`<div class="msg bot"><div class="bubble">
+    <div class="who">Answer</div><div class="body"></div></div></div>`);
+}
+
+/* ---------- markdown + tables + charts ---------- */
+const PALETTE = ['#00684a', '#7b3ff2', '#fa6e39', '#0f7ea0', '#b3d334',
+                 '#e5457f', '#5c6c7a', '#009e60', '#c9a227', '#41b2ff'];
+
+if (window.Chart) {
+  Chart.defaults.color = '#5c6c7a';
+  Chart.defaults.font.family = '"Euclid Circular A", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.animation.duration = 200;
+}
+
+// split into text / code / chart segments on ``` fences; chart blocks
+// only render once the closing fence has arrived, but `closeEof`
+// (end-of-stream) closes an unterminated chart fence for final parse
+function splitFences(text, closeEof = false) {
+  const out = [];
+  let cur = {type: 'text', content: ''};
+  let fence = null;
+  const flush = () => { if (cur.content) out.push(cur); cur = {type: 'text', content: ''}; };
+  for (const line of text.split('\n')) {
+    const m = line.match(/^\s*```(\w*)\s*$/);
+    if (fence === null) {
+      if (m) { flush(); fence = {lang: (m[1] || '').toLowerCase(), lines: []}; }
+      else cur.content += (cur.content ? '\n' : '') + line;
+    } else if (m) {
+      out.push({type: fence.lang === 'chart' ? 'chart'
+                : fence.lang === 'kg' ? 'kg' : 'code',
+                lang: fence.lang, complete: true,
+                content: fence.lines.join('\n')});
+      fence = null;
+    } else fence.lines.push(line);
+  }
+  if (fence !== null) {
+    // missing closing fence at stream end: chart/kg JSON get one shot
+    const eofBlock = closeEof && (fence.lang === 'chart' || fence.lang === 'kg'
+                     || fence.lang === 'json') && fence.lines.length;
+    out.push({type: eofBlock ? (fence.lang === 'kg' ? 'kg' : 'chart') : 'code',
+              lang: fence.lang, complete: !!eofBlock,
+              content: fence.lines.join('\n')});
+  } else flush();
+  return out;
+}
+
+const inlineMd = s => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+
+const isTableRow = line => /^\s*\|/.test(line)
+// separator row: every |-delimited cell is dashes/colons only (GFM)
+const isTableSep = line => {
+  if (!line.includes('|') || !/-/.test(line)) return false;
+  const s = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return s.split('|').length > 1
+    && s.split('|').every(c => /^\s*:?-+:?\s*$/.test(c));
+};
+
+function tableCells(line) {
+  let s = line.trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|')) s = s.slice(0, -1);
+  return s.split('|').map(c => c.trim());
+}
+
+function mdTextHtml(text) {
+  if (!text.trim()) return '';
+  const lines = text.split('\n');
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (isTableRow(lines[i]) && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const headers = tableCells(lines[i]);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && isTableRow(lines[i])) {
+        rows.push(tableCells(lines[i]).map(c => inlineMd(c)));
+        i++;
+      }
+      out.push(`<div class="tbl-wrap"><table class="data">` +
+        `<thead><tr>${headers.map(h => `<th>${inlineMd(h)}</th>`).join('')}</tr>` +
+        `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>` +
+        `</table></div>`);
+    } else {
+      out.push(inlineMd(lines[i]));
+      i++;
+    }
+  }
+  return out.filter(s => s.trim() !== '').join('<br>');
+}
+
+function makeChart(canvas, type, labels, values, title) {
+  const pies = type === 'pie' || type === 'doughnut';
+  const isLine = type === 'line';
+  return new Chart(canvas, {
+    type,
+    data: {labels, datasets: [{
+      label: title || undefined,
+      data: values,
+      fill: isLine,
+      tension: .3,
+      borderWidth: isLine ? 2 : 1,
+      pointRadius: 3,
+      borderColor: isLine ? PALETTE[0] : (pies ? '#ffffff' : PALETTE[0]),
+      backgroundColor: isLine ? 'rgba(0,104,74,.10)'
+        : (pies ? c => PALETTE[c.dataIndex % PALETTE.length] : PALETTE[0]),
+      hoverBackgroundColor: pies ? c => PALETTE[(c.dataIndex + 7) % PALETTE.length] : undefined,
+    }]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {display: pies, position: 'bottom',
+                 labels: {boxWidth: 11, font: {size: 11}}},
+      },
+      scales: pies ? undefined : {
+        x: {ticks: {maxRotation: 60, autoSkip: true, font: {size: 11}}},
+        y: {beginAtZero: true, ticks: {font: {size: 11}}},
+      },
+    },
+  });
+}
+
+function buildChartFromSpec(spec) {
+  if (!spec || typeof spec !== 'object') return null;
+  const type = ['bar', 'line', 'pie', 'doughnut'].includes(spec.type) ? spec.type : 'bar';
+  const all = Array.isArray(spec.labels) ? spec.labels : [];
+  const vals0 = Array.isArray(spec.values) ? spec.values : [];
+  let labels = all.map(String).map(s => s.replace(/\*\*/g, '').trim());
+  let values = vals0.map(v => typeof v === 'number' ? v : parseFloat(v) || 0);
+  if (!labels.length || !values.length) return null;
+  // models sometimes miscount: align to overlap instead of rejecting
+  const n = Math.min(labels.length, values.length);
+  labels = labels.slice(0, n);
+  values = values.slice(0, n);
+  const wrap = document.createElement('div');
+  wrap.className = 'chart-wrap';
+  if (typeof spec.title === 'string' && spec.title)
+    wrap.appendChild(el(`<div class="chart-title">${esc(spec.title)}</div>`));
+  const canvas = document.createElement('canvas');
+  wrap.appendChild(canvas);
+  makeChart(canvas, type, labels, values, spec.title);
+  return wrap;
+}
+
+// quote-aware array extraction: "Jabatan A, B", 1721, 'x' ...
+// survives commas inside strings, single quotes, unquoted keys
+function grabArray(raw, key) {
+  const m = raw.match(new RegExp('[\\s{,\\[][\'"]?' + key +
+    '[\'"]?\\s*:\\s*\\[', 'i'));
+  if (!m) return null;
+  const s = raw.slice(m.index + m[0].length);
+  const items = [];
+  let cur = '', inS = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inS) {
+      cur += ch;
+      if (ch === '"') inS = false;
+      continue;
+    }
+    if (ch === '"') { inS = true; cur += ch; continue; }
+    if (ch === "'") { cur += ch; continue; }
+    if (ch === ']') break;
+    if (ch === ',') { items.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  items.push(cur.trim());
+  return items.filter(x => x !== '').map(x =>
+    x.replace(/^["']|["']$/g, '').trim());
+}
+
+// to-number: "360+ (nota)" / "后来 791" -> 360 / 791 (first digits ok);
+// ellipsis/junk markers ("... 2025") -> NaN, they mean missing data
+function toNum(v) {
+  if (typeof v === 'number') return v;
+  const s = String(v).replace(/,/g, '');
+  if (/\.\.\./.test(s)) return NaN;
+  const m = s.match(/-?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+
+// strict JSON first; models also emit near-valid charts ("360 (nota)",
+// ..., trailing notes) - recover labels/values/type/title before giving up
+function parseChartSpec(content) {
+  try {
+    const spec = JSON.parse(content.trim());
+    if (spec && typeof spec === 'object' && !Array.isArray(spec)) return spec;
+  } catch {}
+  const labels = grabArray(content, 'labels');
+  const values = grabArray(content, 'values');
+  if (!labels || !values || !labels.length || !values.length) return null;
+  // elided arrays ("1995", ..., "2025"): unordered placeholders - reject
+  const nums = values.map(toNum);
+  if (nums.some(n => Number.isNaN(n))) return null;
+  const n = Math.min(labels.length, nums.length);
+  const type = (content.match(/['"\s]type['"]?\s*:\s*['"]?(\w+)/i) || [])[1];
+  const title = (content.match(/['"\s]title['"]?\s*:\s*['"]([^'"]+)['"]/i) || [])[1];
+  return {type: (type || 'bar').toLowerCase(), title: title || '',
+          labels: labels.slice(0, n), values: nums.slice(0, n)};
+}
+
+// last resort when a chart block is unusable: build deterministically
+// from the prose markdown table, harvesting the spec's type/title
+function fallbackChart(text, rawSpec) {
+  const t = extractChartable(text);
+  if (!t) return null;
+  const type = (((rawSpec || '')
+    .match(/['"\s]type['"]?\s*:\s*['"]?(\w+)/i) || [])[1] || '')
+    .toLowerCase();
+  const tm = (rawSpec || '')
+    .match(/['"\s]title['"]?\s*:\s*['"]([^'"]+)['"]/i);
+  const title = (tm && tm[1]) || t.title;
+  return buildChartFromSpec({
+    type: ['bar', 'line', 'pie', 'doughnut'].includes(type) ? type : 'bar',
+    title: typeof title === 'string' && title ? title : t.title,
+    labels: t.labels, values: t.values,
+  });
+}
+
+function safeChart(fn) {
+  try { return fn(); } catch (e) { return null; }
+}
+
+/* ---------- knowledge graph (kg) blocks ---------- */
+// strict JSON first (first balanced object if the model wrote extras);
+// loose fallback recovers op/target/course/metric/year
+function firstJsonObject(s) {
+  const start = s.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0, inS = false, esc = false;
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i];
+    if (inS) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inS = false;
+      continue;
+    }
+    if (ch === '"') { inS = true; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return s.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+function parseKgSpec(content) {
+  const obj = firstJsonObject(content);
+  if (obj) {
+    try {
+      const spec = JSON.parse(obj);
+      if (spec && typeof spec === 'object' && !Array.isArray(spec)) return spec;
+    } catch {}
+  }
+  const grabS = k => {
+    const m = content.match(new RegExp(`['"\\s,]${k}['"]?\\s*:\\s*['"]([^'"]+)['"]`, 'i'));
+    return m ? m[1] : undefined;
+  };
+  const op = (content.match(/[{,\s'"]op['"]?\s*:\s*['"]?(\w+)/i) || [])[1];
+  if (!op) return null;
+  const ym = content.match(/[{,\s'"]year['"]?\s*:\s*['"]?(\d{4})/i);
+  return {op: op.toLowerCase(), target: grabS('target') ?? grabS('agency'),
+          course: grabS('course'), metric: grabS('metric'),
+          year: ym ? ym[1] : undefined};
+}
+
+const KG_COLORS = {
+  ministry: {shape: 'dot', size: 26,
+             color: {background: PALETTE[0], border: '#003d2c'}},
+  agency:   {shape: 'dot', size: 18,
+             color: {background: PALETTE[1], border: '#33107a'}},
+  unit:     {shape: 'dot', size: 10,
+             color: {background: PALETTE[2], border: '#a33c14'}},
+  course:   {shape: 'box', font: {size: 12, color: '#001e2b', face: 'inherit'},
+             color: {background: PALETTE[4], border: '#5f7a1e'}},
+  person:   {shape: 'dot', size: 9,
+             color: {background: '#ffffff', border: '#5c6c7a'}},
+  group:    {shape: 'box', font: {size: 12, color: '#001e2b', face: 'inherit'},
+             color: {background: PALETTE[3], border: '#0a5a78'}},
+};
+
+function kgNetwork(container, nodes, edges, hier = false) {
+  const ds = {nodes: new vis.DataSet(nodes.map(n => ({
+        id: n.id, label: String(n.label || n.id),
+        group: n.kind || 'person',
+        value: n.kind === 'person' || n.kind === 'course'
+          ? undefined : (n.value || undefined),
+      }))),
+      edges: new vis.DataSet(edges.map(e => ({from: e.from, to: e.to})))};
+  return new vis.Network(container, ds, {
+    autoResize: true,
+    height: '360px',
+    interaction: {hover: true},
+    groups: KG_COLORS,
+    nodes: {font: {size: 11, color: '#5c6c7a'}, borderWidth: 1},
+    edges: {color: {color: '#c4ced6', highlight: '#00684a'}, width: 1,
+            smooth: hier ? {enabled: true, type: 'curvedCW', roundness: .12}
+                         : null},
+    layout: hier ? {hierarchical: {direction: 'UD', sortMethod: 'directed',
+                                    nodeSpacing: 100, levelSeparation: 130}}
+                 : undefined,
+    physics: hier ? false : {
+      barnesHut: {gravitationalConstant: -2200, springLength: 120},
+      stabilization: {iterations: 180}},
+  });
+}
+
+function kgError(wrap, msg) {
+  wrap.innerHTML = `<div class="kg-error">${esc(msg)}</div>`;
+}
+
+// fire-and-forget: fetches the kg op and renders into `wrap`; guards
+// against renderBody re-runs by checking the wrap is still connected
+async function fetchKg(wrap, body, spec) {
+  const params = {};
+  if (spec.target || spec.agency) params.target = spec.target || spec.agency;
+  if (spec.course) params.course = spec.course;
+  if (spec.year) params.year = spec.year;
+  if (spec.metric) params.metric = spec.metric;
+  try {
+    const resp = await fetch('/api/kg/query', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({op: spec.op, params, reveal})});
+    const res = await resp.json();
+    if (!wrap.isConnected) return;
+    if (res.error) { kgError(wrap, res.error); return; }
+    renderKgResult(wrap, body, res);
+  } catch (e) {
+    if (wrap.isConnected) kgError(wrap, 'Graph failed to load: ' + e);
+  }
+}
+
+function kgTable(headers, rows) {
+  if (!rows || !rows.length) return '';
+  return `<div class="tbl-wrap"><table class="data"><thead><tr>` +
+    headers.map(h => `<th>${esc(h)}</th>`).join('') + `</tr></thead><tbody>` +
+    rows.map(r => `<tr>${r.map(v => `<td>${esc(v === null || v === undefined ? '' : String(v))}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table></div>`;
+}
+
+// kind-based renderers: record / trend / orgchart / cohort / query
+function renderKgResult(wrap, body, res) {
+  wrap.innerHTML = '';
+  const kind = res.kind || res.op;
+  if (kind === 'trend') {
+    const cw = document.createElement('div');
+    cw.className = 'chart-wrap';
+    cw.appendChild(el(`<div class="chart-title">${esc(res.title || '')}</div>`));
+    const canvas = document.createElement('canvas');
+    cw.appendChild(canvas);
+    wrap.appendChild(cw);
+    body._charts = body._charts || [];
+    body._charts.push(makeChart(canvas, 'line', res.labels, res.values,
+                                res.title));
+    return;
+  }
+  if (kind === 'orgchart') {
+    const title = `Org structure (${(res.nodes || []).length} nodes)`;
+    wrap.appendChild(el(`<div class="chart-title">${esc(title)}</div>`));
+    const div = document.createElement('div');
+    div.className = 'kg-canvas';
+    wrap.appendChild(div);
+    const net = kgNetwork(div, res.nodes || [], res.edges || [], true);
+    body._nets.push(net);
+    return;
+  }
+  if (kind === 'cohort') {
+    const g0 = (res.groups || [])[0];
+    if (!g0) {
+      kgError(wrap, 'No group records found.');
+      return;
+    }
+    wrap.appendChild(el(`<div class="chart-title">Cohort: ` +
+      `${esc(String(g0.course_name || '').slice(0, 80))}` +
+      `${g0.date_start ? ' · ' + esc(g0.date_start) : ''}` +
+      ` (${(g0.attendees || []).length} members)</div>`));
+    const div = document.createElement('div');
+    div.className = 'kg-canvas';
+    wrap.appendChild(div);
+    const ctr = 'GROUP';
+    const nodes = [{id: ctr, label: String(g0.course_name || '')
+        .slice(0, 40), kind: 'course'}]
+      .concat((g0.attendees || []).map(a => ({
+        id: a.id || a.name, label: String(a.name || '—').slice(0, 28),
+        kind: 'person'})));
+    const edges = (g0.attendees || []).map(a => ({from: a.id || a.name, to: ctr}));
+    const net = kgNetwork(div, nodes, edges, false);
+    body._nets.push(net);
+    for (const g of (res.groups || []).slice(0, 3)) {
+      const d = document.createElement('details');
+      d.className = 'sql';
+      const rows = (g.attendees || []).map(a => [a.name || '', a.id || '']);
+      d.innerHTML =
+        `<summary>&gt; cohort: ${esc(String(g.course_name || '').slice(0, 60))}${g.date_start ? ' · ' + esc(g.date_start) : ''} (${rows.length})</summary>` +
+        kgTable(['Name', 'ID'], rows);
+      wrap.appendChild(d);
+    }
+    return;
+  }
+  if (kind === 'record') {
+    const ent = res.entity || {};
+    wrap.appendChild(el(`<div class="chart-title">${esc(res.op || 'record')}: ` +
+      `${esc(ent.name || '')}` +
+      `${ent.agency ? ' · ' + esc(ent.agency) : ''}</div>`));
+    // profile line: non-id, non-name fields
+    const skip = new Set(['id', 'name', 'label', 'ic_new']);
+    const extras = Object.entries(ent)
+      .filter(([k, v]) => !skip.has(k) && v != null && v !== '')
+      .map(([k, v]) => `${esc(k)}: ${esc(String(v))}`);
+    if (extras.length)
+      wrap.appendChild(el(`<div class="kg-sub">${extras.join(' · ')}</div>`));
+    for (const sec of (res.sections || [])) {
+      if (sec.error) {
+        wrap.appendChild(el(`<div class="kg-error">${esc(sec.title)}: ${esc(sec.error)}</div>`));
+        continue;
+      }
+      if (!sec.rows || !sec.rows.length) continue;
+      wrap.appendChild(el(`<div class="kg-sub">${esc(sec.title)} (${sec.rows.length})</div>`));
+      wrap.insertAdjacentHTML('beforeend',
+        kgTable(sec.columns || [], sec.rows));
+      // line chart when section looks like (label, number) pairs over time
+      if (sec.rows.length >= 2 && sec.columns &&
+          sec.columns.length === 2 &&
+          sec.rows.every(r => r[0] != null && typeof (num(r[1]) ?? null) === 'number')) {
+        const cw = document.createElement('div');
+        cw.className = 'chart-wrap';
+        const c = document.createElement('canvas');
+        cw.appendChild(c);
+        wrap.appendChild(cw);
+        body._charts = body._charts || [];
+        body._charts.push(makeChart(c, 'line',
+          sec.rows.map(r => String(r[0])),
+          sec.rows.map(r => num(r[1]) ?? 0),
+          sec.title));
+      }
+    }
+    return;
+  }
+  if (kind === 'query') {
+    const ent = res.entity || {};
+    wrap.appendChild(el(`<div class="chart-title">${esc(res.op || 'query')}: ` +
+      `${esc(ent.name || '')}</div>`));
+    // chart if render=chart and rows look like label/value
+    if (res.render === 'chart' && res.rows && res.columns &&
+        res.columns.length >= 2 && res.rows.length >= 2) {
+      const numeric = res.rows.map(r => num(r[1]));
+      if (numeric.every(v => v !== null && v !== undefined)) {
+        const cw = document.createElement('div');
+        cw.className = 'chart-wrap';
+        cw.appendChild(el(`<div class="chart-title">${esc(res.op)}</div>`));
+        const canvas = document.createElement('canvas');
+        cw.appendChild(canvas);
+        wrap.appendChild(cw);
+        body._charts = body._charts || [];
+        body._charts.push(makeChart(canvas, 'line',
+          res.rows.map(r => String(r[0])), numeric, res.op));
+        return;
+      }
+    }
+    if (res.render === 'network' && res.nodes) {
+      const div = document.createElement('div');
+      div.className = 'kg-canvas';
+      wrap.appendChild(div);
+      const net = kgNetwork(div, res.nodes || [], res.edges || [], true);
+      body._nets.push(net);
+      return;
+    }
+    wrap.insertAdjacentHTML('beforeend',
+      kgTable(res.columns || [], res.rows || []));
+    return;
+  }
+  kgError(wrap, `Unknown kg kind: ${esc(String(kind))}`);
+}
+
+function renderBody(body, text, eof = false) {
+  body._charts = (body._charts || []).filter(c => { try { c.destroy(); } catch {} return false; });
+  body._nets = (body._nets || []).filter(n => { try { n.destroy(); } catch {} return false; });
+  body.innerHTML = '';
+  for (const seg of splitFences(text, eof)) {
+    if (seg.type === 'text') {
+      const h = mdTextHtml(seg.content);
+      if (h && h !== '') body.insertAdjacentHTML('beforeend', h);
+    } else if (seg.complete && seg.lang === 'kg') {
+      const spec = safeChart(() => parseKgSpec(seg.content));
+      const known = KG_OPS.map(o => o.name);
+      if (spec && (known.includes(spec.op) || known.length === 0)) {
+        const wrap = document.createElement('div');
+        wrap.className = 'kg-wrap';
+        wrap.innerHTML = '<div class="kg-wait">Loading knowledge graph…</div>';
+        body.appendChild(wrap);
+        fetchKg(wrap, body, spec);   // async; guards on wrap.isConnected
+      } else {
+        body.insertAdjacentHTML('beforeend',
+          `<pre class="sql">${esc(seg.content)}</pre>`);
+      }
+    } else if (seg.complete && (seg.lang === 'chart' || seg.lang === 'json')) {
+      const spec = safeChart(() => parseChartSpec(seg.content));
+      let chart = spec && safeChart(() => buildChartFromSpec(spec));
+      // chart block unusable -> deterministic rebuild from prose table
+      if (!chart && eof)
+        chart = safeChart(() => fallbackChart(text, seg.content));
+      if (chart) { body.appendChild(chart); body._charts.push(chart); }
+      else body.insertAdjacentHTML('beforeend',
+        `<pre class="sql">${esc(seg.content)}</pre>`);
+    } else {
+      body.insertAdjacentHTML('beforeend',
+        `<pre class="sql">${esc(seg.content)}</pre>`);
+    }
+  }
+}
+
+// deterministic Graf button: find first markdown table in the final
+// answer whose label column is text and value column is numeric
+function num(v) {
+  if (typeof v !== 'string') return typeof v === 'number' ? v : null;
+  const m = v.replace(/[\s,%]/g, '').match(/^-?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : null;
+}
+
+function extractChartable(text) {
+  for (const seg of splitFences(text)) {
+    if (seg.type !== 'text') continue;
+    const lines = seg.content.split('\n');
+    for (let i = 0; i < lines.length - 1; i++) {
+      if (!isTableRow(lines[i]) || !isTableSep(lines[i + 1])) continue;
+      const headers = tableCells(lines[i]);
+      let j = i + 2;
+      const rows0 = [];
+      while (j < lines.length && isTableRow(lines[j])) {
+        rows0.push(tableCells(lines[j])); j++;
+      }
+      // drop model junk rows: "..." ellipsis lines, "**Kunci**: n" summaries
+      const rows = rows0.filter(r => !r.some(c =>
+        /\.\.\./.test(c) || /\*\*[^*]+:\s*\d+/.test(c)));
+      if (rows.length < 2 || rows.length > 60) continue;
+      for (const ci of headers.keys()) {
+        // value column: fully numeric, never masked, never year-like
+        // (a column of 4-digit years is a LABEL, never a value)
+        if (rows.every(r =>
+              /^(19|20)\d{2}$/.test(String(r[ci] || '').trim()))) continue;
+        if (rows.some(r => (r[ci] || '').includes(MASK_TOKEN))) continue;
+        const vals = rows.map(r => num(r[ci]));
+        if (!vals.every(v => v !== null && v !== undefined)) continue;
+        const labelIdx = headers.findIndex((_, c2) => c2 !== ci
+          && rows.every(r => {
+            const s = (r[c2] || '');
+            if (s.includes(MASK_TOKEN)) return false;
+            const d = num(s);
+            return d === null || /^(19|20)\d{2}$/.test(s.trim());
+          }));
+        if (labelIdx < 0) continue;
+        const clean = s => String(s).replace(/\*\*/g, '').trim();
+        return {
+          labels: rows.map(r => clean(r[labelIdx])),
+          values: vals,
+          title: `${clean(headers[ci])} by ${clean(headers[labelIdx])}`,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+// deterministic KG fallback: when the model skipped the ```kg fence
+// but the question matches a configured op trigger, offer one-click network
+function detectKgCandidates(q, text) {
+  const out = [];
+  // find an ID-like token (12+ digits) for target
+  const idm = q.match(/\b\d{10,13}\b/);
+  const id = idm ? idm[0] : undefined;
+  for (const op of KG_OPS) {
+    const trig = (op.trigger || []).map(t =>
+      t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    if (!trig) continue;
+    const re = new RegExp(trig, 'i');
+    if (re.test(q)) {
+      const spec = {op: op.name};
+      if (id) spec.target = id;
+      if (op.kind === 'orgchart' && !id) spec.target = undefined;
+      if (op.kind === 'trend') spec.metric = undefined;
+      out.push(spec);
+    }
+  }
+  return out;
+}
+
+function addKgButton(stats, shell, body, cands) {
+  let k = 0;
+  const btn = el(`<button class="csv-btn" title="Knowledge graph">Graph</button>`);
+  let slot = null;
+  btn.onclick = () => {
+    const spec = cands[k++ % cands.length];
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = 'chart-slot';
+      slot._nets = [];
+      slot._charts = [];
+      shell.querySelector('.bubble').appendChild(slot);
+    }
+    (slot._nets || []).forEach(n => { try { n.destroy(); } catch {} });
+    (slot._charts || []).forEach(c => { try { c.destroy(); } catch {} });
+    slot._nets = []; slot._charts = [];
+    slot.innerHTML = '<div class="kg-wait">Loading knowledge graph…</div>';
+    fetchKg(slot, {_charts: slot._charts, _nets: slot._nets}, spec);
+  };
+  const holder = document.createElement('span');
+  holder.appendChild(btn);
+  stats.appendChild(holder);
+}
+
+function addGrafButton(stats, shell, t) {
+  const types = ['bar', 'line', 'pie', 'doughnut'];
+  const names = {bar: 'bar', line: 'line', pie: 'pie', doughnut: 'doughnut'};
+  let k = 0;
+  const btn = el(`<button class="csv-btn" title="Chart this table">Chart</button>`);
+  let slot = null;
+  btn.onclick = () => {
+    const type = types[k++ % types.length];
+    btn.textContent = 'Chart · ' + names[type];
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.className = 'chart-slot';
+      shell.querySelector('.bubble').appendChild(slot);
+    }
+    if (slot._chart) safeChart(() => slot._chart.destroy());
+    slot.innerHTML = '';
+    const canvas = document.createElement('canvas');
+    const wrap = document.createElement('div');
+    wrap.className = 'chart-wrap';
+    wrap.appendChild(el(`<div class="chart-title">${esc(t.title)}</div>`));
+    wrap.appendChild(canvas);
+    slot.appendChild(wrap);
+    try {
+      slot._chart = makeChart(canvas, type, t.labels, t.values, t.title);
+    } catch (e) {
+      slot.innerHTML = '<em class="dim">(chart unavailable)</em>';
+      btn.textContent = 'Chart';
+    }
+    scroll();
+  };
+  const holder = document.createElement('span');
+  holder.appendChild(btn);
+  stats.appendChild(holder);
+}
+
+async function ask(q) {
+  if (busy || !q.trim()) return;
+  busy = true;
+  sendBtn.disabled = true;
+  addUser(q);
+  const t = typing();
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({messages: [{role: 'user', content: q}],
+                            reveal})});
+    if (!resp.ok) throw new Error('server ' + resp.status);
+    t.remove();
+
+    // first events arrive before any text: create shell on first useful event
+    let shell = null;
+    let body = null;
+    let finalText = '';
+    let stats = null;
+
+    const RD = new Response(resp.body).body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const {done, value} = await RD.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+
+        if (ev.type === 'meta') {
+          lastSQL = ev.sql;
+          lastData = ev.data && ev.columns ?
+            {cols: ev.columns, rows: ev.data} : null;
+          shell = botShell(); log.appendChild(shell); scroll();
+          body = shell.querySelector('.body');
+          const rowCell = ev.truncated && ev.total && ev.total > ev.rows
+            ? `<b>${fmt(ev.rows)}</b> of <b>${fmt(ev.total)}</b> rows`
+            : `<b>${fmt(ev.rows)}</b> rows`;
+          const maskCell = ev.masked
+            ? `<span class="stat">private: hidden</span>` : '';
+          stats = el(`<div class="stats"><span class="stat">${rowCell}${ev.truncated ? ' <i>(truncated)</i>' : ''}</span><span class="stat"><b>${fmt(Math.round(ev.sql_ms))}</b> ms SQL</span>${maskCell}</div>`);
+          if (ev.sql && ev.rows >= 20) {
+            const btn = el(`<button class="csv-btn" title="Download full list">CSV</button>`);
+            btn.onclick = () => exportCsv(ev.sql, btn);
+            const holder = document.createElement('span');
+            holder.appendChild(btn);
+            stats.appendChild(holder);
+          }
+        } else if (ev.type === 'delta') {
+          if (!shell) { shell = botShell(); log.appendChild(shell);
+                        body = shell.querySelector('.body'); scroll(); }
+          finalText += ev.text;
+          renderBody(body, finalText);
+          scroll();
+        } else if (ev.type === 'error') {
+          log.appendChild(el(`<div class="msg bot"><div class="error">${esc(ev.message)}</div></div>`));
+          scroll();
+        } else if (ev.type === 'done') {
+          if (shell && body) renderBody(body, finalText, true);  // finalize (charts)
+          // prose models often stop their markdown table early; when the
+          // server already delivered the data, append a deterministic
+          // full table so nothing is silently missing
+          let modelTableRowCount = -1;
+          for (const seg of splitFences(finalText || '', true)) {
+            if (seg.type !== 'text') continue;
+            const lines = seg.content.split('\n');
+            let run = 0, best = 0;
+            for (const ln of lines) {
+              if (isTableRow(ln)) run++; else { best = Math.max(best, run); run = 0; }
+            }
+            best = Math.max(best, run);
+            modelTableRowCount = Math.max(modelTableRowCount, best) - 2; // header+sep
+          }
+          if (shell && lastData && lastData.rows.length >= 15
+              && modelTableRowCount >= 0
+              && modelTableRowCount < lastData.rows.length) {
+            body.insertAdjacentHTML('beforeend',
+              `<div class="tbl-wrap"><div class="chart-title">` +
+              `Full table (${lastData.rows.length} rows):` +
+              `</div><table class="data">` +
+              `<thead><tr>${lastData.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>` +
+              `<tbody>${lastData.rows.map(r =>
+                `<tr>${r.map(v => `<td>${esc(v === null ? '' : String(v))}</td>`).join('')}</tr>`).join('')}</tbody>` +
+              `</table></div>`);
+          }
+          if (shell && finalText.trim() && stats) {
+            const t = safeChart(() => extractChartable(finalText));
+            if (t) addGrafButton(stats, shell, t);
+            // graph fallback: model skipped the kg fence but the
+            // question matches a configured op trigger
+            const kgCtx = detectKgCandidates(q, finalText);
+            if (kgCtx.length && !finalText.includes('```kg'))
+              addKgButton(stats, shell, body, kgCtx);
+          }
+          if (shell) shellsql(shell, lastSQL, stats);
+          if (shell && !finalText.trim()) {
+            shell.querySelector('.body').innerHTML =
+              '<em class="dim">(no answer received)</em>';
+          }
+        }
+      }
+    }
+  } catch (e) {
+    t.remove();
+    log.appendChild(el(`<div class="msg bot"><div class="error">Connection failed: ${esc(String(e))}</div></div>`));
+    scroll();
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+  }
+}
+
+let lastSQL = null, stats = null, lastData = null;
+async function exportCsv(sql, btn) {
+  const old = btn.textContent;
+  btn.textContent = '…';
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/export', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sql, reveal})});
+    if (!resp.ok) throw new Error('server ' + resp.status);
+    const blob = await resp.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'okf-export.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1500);
+  } catch (e) {
+    btn.textContent = '!';
+    setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1500);
+  }
+}
+function shellsql(shell, sql, stats) {
+  if (!sql) return;
+  const d = el(`<details class="sql"><summary>&gt;_ show SQL</summary>
+    <pre class="sql">${esc(sql)}</pre></details>`);
+  shell.querySelector('.bubble').appendChild(d);
+  if (stats) shell.querySelector('.bubble').appendChild(stats);
+}
+
+function setChips() {
+  const h = document.getElementById('hint');
+  // clear previous chips (keep the label)
+  h.querySelectorAll('.chip').forEach(c => c.remove());
+  CHIPS.forEach(c => {
+    const b = el(`<button class="chip">${esc(c)}</button>`);
+    b.onclick = () => ask(c);
+    h.appendChild(b);
+  });
+}
+
+async function loadConfig() {
+  try {
+    const c = await (await fetch('/api/config')).json();
+    CFG = c;
+    reveal = c.reveal_default !== false;
+    MASK_TOKEN = c.mask_token || '[REDACTED]';
+    CHIPS = c.chips || [];
+    KG_OPS = c.kg_ops || [];
+    document.title = (c.name || 'OKF') + ' · Chat';
+    document.getElementById('wordmark').textContent = c.name || 'OKF';
+    const ht = c.tagline || c.hero || '';
+    document.getElementById('heroTitle').innerHTML =
+      esc(c.name || 'OKF') + `<br><span class="green">${esc(c.db_label || 'data')}</span>`;
+    document.getElementById('heroText').textContent = ht;
+    document.getElementById('input').placeholder = c.placeholder || 'Ask a question…';
+    document.getElementById('send').textContent =
+      (c.language === 'bm') ? 'Tanya' : 'Ask';
+    document.getElementById('mapLink').textContent =
+      (c.language === 'bm') ? 'Peta' : 'Map';
+    setChips();
+  } catch (e) {
+    setChips();
+  }
+}
+
+sendBtn.onclick = () => { ask(input.value); input.value = ''; };
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { ask(input.value); input.value = ''; }
+});
+
+(async () => {
+  await loadConfig();
+  try {
+    const h = await (await fetch('/api/health')).json();
+    document.getElementById('modelTag').textContent =
+      `SQL: ${h.sql_model} · Answer: ${h.answer_model}`;
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    const ok = h.db && h.ollama && h.sql_model_present && h.answer_model_present;
+    if (ok) { dot.classList.add('on'); txt.textContent = 'Ready'; }
+    else { dot.classList.add('warn');
+           txt.textContent = h.ollama ? 'DB/model missing' : 'Ollama down'; }
+  } catch (e) {
+    document.getElementById('statusText').textContent = 'Offline';
+  }
+})();
+</script>
+</body>
+</html>

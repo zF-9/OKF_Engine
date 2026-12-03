@@ -1,0 +1,119 @@
+{
+ "nodes": [
+  {
+   "id": 1,
+   "label": "appointments",
+   "type": "entity",
+   "domain": "Career",
+   "note": "359 rows · columns: ic, seq, post, grade_scale, tenure, date_start, date_end, basis, ref_no_date, confirmation_date",
+   "rows": 359
+  },
+  {
+   "id": 2,
+   "label": "examinations",
+   "type": "entity",
+   "domain": "Examinations",
+   "note": "225 rows · columns: ic, seq, exam_title, subject_series, result, date_end, mandatory, ref_date",
+   "rows": 225
+  },
+  {
+   "id": 3,
+   "label": "performance",
+   "type": "entity",
+   "domain": "Performance",
+   "note": "400 rows · columns: ic, seq, year, score",
+   "rows": 400
+  },
+  {
+   "id": 4,
+   "label": "salary",
+   "type": "entity",
+   "domain": "Finance",
+   "note": "1,172 rows · columns: ic, seq, year, movement_type, month, grade_scale, scale_type, pay_scale, basic_pay, prior_year_score, reference, notes",
+   "rows": 1172
+  },
+  {
+   "id": 5,
+   "label": "skt",
+   "type": "entity",
+   "domain": "Performance",
+   "note": "156 rows · columns: ic, year, name, panel_tot, department_code, station_desc, report_pyd, report_ppp, done, done_1, done_2, ppp_confirm, …",
+   "rows": 156
+  },
+  {
+   "id": 6,
+   "label": "skt_activities",
+   "type": "entity",
+   "domain": "Performance",
+   "note": "827 rows · columns: ic, year, seq, activity, quantity, ext_activity, ext_quantity, other_activity",
+   "rows": 827
+  },
+  {
+   "id": 7,
+   "label": "staff",
+   "type": "core_hub",
+   "domain": "People",
+   "note": "100 rows · columns: ic_new, ic_old, name, honorific_title, place_of_birth, date_of_birth, date_of_birth_raw, dob_year, gender, citizenship, race, bumiputera, …",
+   "rows": 100
+  },
+  {
+   "id": 8,
+   "label": "trainings",
+   "type": "entity",
+   "domain": "Training",
+   "note": "1,253 rows · columns: ic, seq, course_type, course_name, field, venue, date_start, date_end, days, organizer, ref_no_date",
+   "rows": 1253
+  }
+ ],
+ "edges": [
+  {
+   "from": 1,
+   "to": 7,
+   "label": "appointments.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 2,
+   "to": 7,
+   "label": "examinations.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 3,
+   "to": 7,
+   "label": "performance.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 4,
+   "to": 7,
+   "label": "salary.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 5,
+   "to": 7,
+   "label": "skt.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 6,
+   "to": 7,
+   "label": "skt_activities.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  },
+  {
+   "from": 8,
+   "to": 7,
+   "label": "trainings.ic -> staff.ic_new",
+   "weight": 0.6,
+   "kind": "lookup"
+  }
+ ]
+}
